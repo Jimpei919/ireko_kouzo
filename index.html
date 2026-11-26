@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>Browser Frame</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: "Segoe UI", "Yu Gothic UI", Meiryo, sans-serif; user-select: none; }
+  html, body { height: 100%; overflow: hidden; background: #202124; color: #202124; }
+
+  /* ===== タブバー ===== */
+  .tab-bar { height: 38px; background: #d3e3fd; display: flex; align-items: flex-end; padding: 0 0 0 8px; justify-content: space-between; flex-shrink: 0; }
+  .tab-left { display: flex; align-items: flex-end; height: 100%; }
+  .tab-actions-btn { width: 28px; height: 28px; margin-bottom: 5px; margin-right: 6px; border-radius: 6px; display: flex; align-items: center; justify-content: center; color: #1f1f1f; }
+  .tab-actions-btn:hover { background: rgba(0,0,0,0.08); }
+  .tab-active { width: 238px; height: 32px; background: #ffffff; border-radius: 8px 8px 0 0; padding: 0 10px 0 12px; display: flex; align-items: center; justify-content: space-between; box-shadow: 0 0 4px rgba(0,0,0,0.06); }
+  .tab-info { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #1f1f1f; min-width: 0; }
+  .tab-info span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 160px; }
+  .tab-close { width: 18px; height: 18px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 13px; color: #5f6368; }
+  .tab-close:hover { background: #e8eaed; }
+  .new-tab-static { width: 28px; height: 28px; margin: 0 0 4px 6px; border-radius: 6px; display: flex; align-items: center; justify-content: center; color: #1f1f1f; font-size: 18px; }
+  .new-tab-static:hover { background: rgba(0,0,0,0.08); }
+  .win-controls { display: flex; height: 32px; align-self: flex-start; }
+  .win-btn { width: 46px; height: 32px; display: flex; align-items: center; justify-content: center; color: #1f1f1f; font-size: 12px; }
+  .win-btn:hover { background: rgba(0,0,0,0.08); }
+  .win-btn.close:hover { background: #e81123; color: #ffffff; }
+
+  /* ===== ナビバー ===== */
+  .nav-bar { height: 40px; background: #ffffff; border-bottom: 1px solid #e5e5e5; display: flex; align-items: center; padding: 0 8px; gap: 6px; flex-shrink: 0; }
+  .nav-icon { width: 28px; height: 28px; border-radius: 6px; display: flex; align-items: center; justify-content: center; color: #444746; cursor: default; }
+  .nav-icon.disabled { color: #b0b3b8; }
+  .nav-icon:not(.disabled):hover { background: #f1f3f4; }
+  .omnibox {
+    flex: 1; height: 30px; background: #ffffff; border-radius: 15px;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 6px; border: 1px solid #dadce0;
+  }
+  .omnibox:focus-within { border-color: #1a73e8; box-shadow: 0 0 0 1px #1a73e8; }
+  .omni-left { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; }
+  .omni-input {
+    border: none; background: transparent; outline: none;
+    width: 100%; font-size: 13px; color: #1f1f1f; user-select: text;
+  }
+  .omni-fav { width: 24px; height: 24px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #5f6368; flex-shrink: 0; }
+  .omni-fav:hover { background: #f1f3f4; }
+  .profile-avatar { width: 24px; height: 24px; border-radius: 50%; background: #dfe3e7; display: flex; align-items: center; justify-content: center; color: #5f6368; }
+  .copilot-btn { height: 26px; padding: 0 10px 0 6px; border-radius: 13px; border: 1px solid #dadce0; background: #ffffff; display: flex; align-items: center; gap: 5px; font-size: 12px; color: #1f1f1f; }
+  .copilot-btn:hover { background: #f1f3f4; }
+
+  /* ===== コンテンツ領域（サイト表示） ===== */
+  .content-area {
+    flex: 1;
+    position: relative;
+    background: #fff;
+    min-height: 0;
+  }
+  .content-area iframe {
+    width: 100%;
+    height: 100%;
+    border: none;
+    display: block;
+  }
+  .content-placeholder {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: #f8f9fa; color: #5f6368; font-size: 14px; gap: 12px;
+  }
+  .content-placeholder input {
+    width: min(480px, 90%); height: 40px; border-radius: 20px; border: 1px solid #dadce0;
+    padding: 0 16px; font-size: 14px; outline: none;
+  }
+  .content-placeholder input:focus { border-color: #1a73e8; box-shadow: 0 0 0 1px #1a73e8; }
+  .content-placeholder button {
+    height: 36px; padding: 0 20px; border-radius: 4px; border: 1px solid #dadce0;
+    background: #f8f9fa; font-size: 14px; cursor: pointer;
+  }
+  .content-placeholder button:hover { border-color: #c0c0c0; }
+
+  /* ===== タスクバー ===== */
+  .taskbar {
+    height: 48px; background: rgba(243, 246, 251, 0.95);
+    backdrop-filter: blur(20px); border-top: 1px solid rgba(0,0,0,0.08);
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 12px; flex-shrink: 0; position: relative; z-index: 50;
+  }
+  .tb-center { position: absolute; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; }
+  .tb-app {
+    width: 44px; height: 44px; border-radius: 6px;
+    display: flex; align-items: center; justify-content: center; position: relative;
+  }
+  .tb-app:hover { background: rgba(255,255,255,0.75); }
+  .tb-app.active { background: rgba(255,255,255,0.85); }
+  .tb-app.active::after {
+    content: ""; position: absolute; bottom: 2px;
+    width: 16px; height: 3px; border-radius: 2px; background: #0067c0;
+  }
+  .tb-search {
+    width: 260px; height: 32px; border-radius: 16px;
+    background: #ffffff; border: 1px solid rgba(0,0,0,0.08);
+    display: flex; align-items: center; padding: 0 12px; gap: 8px;
+    font-size: 13px; color: #5f6368;
+  }
+  .tb-search input {
+    border: none; outline: none; background: transparent;
+    flex: 1; font-size: 13px; color: #1f1f1f; font-family: inherit; min-width: 0;
+    cursor: text;
+  }
+  .tb-tray { margin-left: auto; display: flex; align-items: center; gap: 2px; }
+  .tray-btn {
+    height: 36px; padding: 0 7px; border-radius: 5px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px; color: #1f1f1f;
+  }
+  .tray-btn:hover { background: rgba(255,255,255,0.75); }
+  .tray-clock {
+    height: 36px; padding: 0 8px; border-radius: 5px;
+    display: flex; flex-direction: column; align-items: flex-end; justify-content: center;
+    font-size: 12px; line-height: 1.25; color: #1f1f1f;
+  }
+  .tray-clock:hover { background: rgba(255,255,255,0.75); }
+
+  .layout {
+    display: flex; flex-direction: column; height: 100vh; height: 100dvh;
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+
+  <!-- タブバー -->
+  <div class="tab-bar">
+    <div class="tab-left">
+      <div class="tab-actions-btn" title="タブ操作メニュー">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 6l4 4 4-4"/></svg>
+      </div>
+      <div class="tab-active">
+        <div class="tab-info">
+          <svg width="15" height="15" viewBox="0 0 24 24" id="tabFavicon">
+            <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.8-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.8z"/>
+            <path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-3l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.2 0-5.9-2.1-6.8-5H1.2v3.1C3.2 21.3 7.3 24 12 24z"/>
+            <path fill="#FBBC05" d="M5.2 14.2c-.3-.7-.4-1.5-.4-2.2s.1-1.5.4-2.2V6.7H1.2C.4 8.3 0 10.1 0 12s.4 3.7 1.2 5.3l4-3.1z"/>
+            <path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4C17.9 1.2 15.2 0 12 0 7.3 0 3.2 2.7 1.2 6.7l4 3.1c.9-2.9 3.6-5 6.8-5z"/>
+          </svg>
+          <span id="tabTitle">新しいタブ</span>
+        </div>
+        <div class="tab-close" title="閉じる">×</div>
+      </div>
+      <div class="new-tab-static" title="新しいタブ">+</div>
+    </div>
+    <div class="win-controls">
+      <div class="win-btn" title="最小化">─</div>
+      <div class="win-btn" title="元に戻す">❐</div>
+      <div class="win-btn close" title="閉じる">✕</div>
+    </div>
+  </div>
+
+  <!-- ナビバー -->
+  <div class="nav-bar">
+    <div class="nav-icon disabled" id="btnBack" title="戻る">
+      <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M10 3L5 8l5 5"/></svg>
+    </div>
+    <div class="nav-icon" id="btnReload" title="最新の情報に更新">
+      <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9L14 6V2.5"/></svg>
+    </div>
+    <div class="nav-icon" id="btnHome" title="ホーム">
+      <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2.5 7.5L8 3l5.5 4.5V13.5h-4v-3.5h-3v3.5h-4z"/></svg>
+    </div>
+    <div class="omnibox">
+      <div class="omni-left">
+        <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="#5f6368" stroke-width="1.5">
+          <rect x="3.5" y="7" width="9" height="6.5" rx="1.5"/>
+          <path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/>
+        </svg>
+        <input class="omni-input" id="urlBar" type="text" value="" placeholder="検索または URL を入力" aria-label="アドレスバー" autocomplete="off" spellcheck="false">
+      </div>
+      <div class="omni-fav" title="お気に入りに追加">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#5f6368" stroke-width="1.4">
+          <path d="M8 2l1.8 3.7 4 .6-2.9 2.8.7 4L8 11.2 4.4 13.1l.7-4-2.9-2.8 4-.6z"/>
+        </svg>
+      </div>
+    </div>
+    <div class="nav-icon" title="お気に入り">
+      <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4">
+        <path d="M8 2l1.8 3.7 4 .6-2.9 2.8.7 4L8 11.2 4.4 13.1l.7-4-2.9-2.8 4-.6z"/>
+      </svg>
+    </div>
+    <div class="profile-avatar" title="プロファイル">
+      <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
+        <circle cx="8" cy="5.5" r="2.8"/>
+        <path d="M3 13.5c0-2.5 2.2-4 5-4s5 1.5 5 4"/>
+      </svg>
+    </div>
+    <div class="nav-icon" title="設定など">•••</div>
+    <div class="copilot-btn" title="Copilot">
+      <svg width="15" height="15" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9" fill="#1a73e8"/>
+        <path d="M8 12c1.5-3 6.5-3 8 0-1.5 3-6.5 3-8 0z" fill="#34a853"/>
+        <circle cx="12" cy="12" r="2.5" fill="#fbbc05"/>
+      </svg>
+      <span>チャット</span>
+    </div>
+  </div>
+
+  <!-- サイト表示エリア -->
+  <div class="content-area" id="contentArea">
+    <div class="content-placeholder" id="placeholder">
+      <div style="font-size:18px;font-weight:500;color:#202124;">サイトを開く</div>
+      <div style="color:#5f6368;font-size:13px;">アドレスバーに URL を入力して Enter、または下に入力</div>
+      <input type="text" id="quickUrl" placeholder="https://example.com または 検索キーワード" autocomplete="off">
+      <button type="button" id="goBtn">移動</button>
+      <div style="font-size:12px;color:#80868b;margin-top:8px;">※ 多くのサイトは X-Frame-Options により iframe 表示できません</div>
+    </div>
+    <iframe id="siteFrame" style="display:none;" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"></iframe>
+  </div>
+
+  <!-- タスクバー -->
+  <div class="taskbar" id="taskbar">
+    <div class="tb-center">
+      <div class="tb-app" title="スタート">
+        <svg width="24" height="24" viewBox="0 0 24 24">
+          <defs>
+            <linearGradient id="winGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#4cc2ff"/>
+              <stop offset="40%" stop-color="#1a9fff"/>
+              <stop offset="100%" stop-color="#0078d4"/>
+            </linearGradient>
+          </defs>
+          <rect x="1.5" y="1.5" width="9.8" height="9.8" fill="url(#winGrad)"/>
+          <rect x="12.7" y="1.5" width="9.8" height="9.8" fill="url(#winGrad)"/>
+          <rect x="1.5" y="12.7" width="9.8" height="9.8" fill="url(#winGrad)"/>
+          <rect x="12.7" y="12.7" width="9.8" height="9.8" fill="url(#winGrad)"/>
+        </svg>
+      </div>
+      <div class="tb-search" title="検索">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#1f1f1f" stroke-width="1.35">
+          <circle cx="7" cy="7" r="4.8"/><path d="M10.8 10.8L14 14"/>
+        </svg>
+        <input type="text" id="tbSearchInput" placeholder="検索" autocomplete="off">
+      </div>
+      <div class="tb-app" title="エクスプローラー">
+        <svg width="26" height="26" viewBox="0 0 24 24">
+          <path fill="#f5b82e" d="M3 6c0-1.1.9-2 2-2h5l2 2h7c1.1 0 2 .9 2 2v10c0 1.1-.9 2-2 2H5c-1.1 0-2-.9-2-2V6z"/>
+          <rect x="7" y="14" width="10" height="4" rx="1" fill="#187bcd"/>
+        </svg>
+      </div>
+      <div class="tb-app active" title="Microsoft Edge">
+        <svg width="26" height="26" viewBox="0 0 24 24">
+          <defs>
+            <linearGradient id="edgeGrad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#0078d4"/>
+              <stop offset="50%" stop-color="#38bdf8"/>
+              <stop offset="100%" stop-color="#34d399"/>
+            </linearGradient>
+          </defs>
+          <circle cx="12" cy="12" r="10" fill="url(#edgeGrad)"/>
+          <path d="M6 13c1-4 6-6 10-4 2 1 3 3 2 5-2-2-6-2-8 0-1.5 1.5-1 4 1 5-3 0-5.5-2.5-5-6z" fill="#fff" opacity="0.9"/>
+        </svg>
+      </div>
+      <div class="tb-app" title="Google Chrome">
+        <svg width="25" height="25" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="10" fill="#ea4335"/>
+          <path d="M12 12l8.6-5A10 10 0 0 1 12 22V12z" fill="#fbbc05"/>
+          <path d="M12 12L7.5 20.8A10 10 0 0 1 3.4 7L12 12z" fill="#34a853"/>
+          <circle cx="12" cy="12" r="4.5" fill="#ffffff"/>
+          <circle cx="12" cy="12" r="3.4" fill="#4285f4"/>
+        </svg>
+      </div>
+    </div>
+    <div class="tb-tray">
+      <div class="tray-btn" title="隠れているインジケーターを表示します">
+        <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25"><path d="M4 10l4-4 4 4"/></svg>
+      </div>
+      <div class="tray-btn" id="imeBtn" title="IME 入力モード切替" style="font-size:13px;font-weight:500;">A</div>
+      <div class="tray-btn" title="ネットワーク & 音量" style="gap:6px;">
+        <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2">
+          <path d="M2 6.5a9 9 0 0 1 12 0M4.5 9a5.5 5.5 0 0 1 7 0M7 11.5a2 2 0 0 1 2 0"/>
+          <circle cx="8" cy="13.5" r="0.8" fill="currentColor"/>
+        </svg>
+        <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2">
+          <path d="M3 6h3l3.5-3v10L6 10H3z"/><path d="M12 5.5a3.5 3.5 0 0 1 0 5"/>
+        </svg>
+        <svg width="16" height="16" viewBox="0 0 16 16">
+          <rect x="1.5" y="4.5" width="11" height="7" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.1"/>
+          <rect x="3" y="6" width="7.5" height="4" fill="#107c10"/>
+          <path d="M6.5 5.5 L5 8.5 h2 L7 10.5 L9.5 7.5 h-2 z" fill="#fff"/>
+          <line x1="14.2" y1="6.8" x2="14.2" y2="9.2" stroke="currentColor" stroke-width="1.1"/>
+        </svg>
+      </div>
+      <div class="tray-clock" id="clockBox" title="日時">
+        <span id="clockTime">--:--</span>
+        <span id="clockDate">----/--/--</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const urlBar = document.getElementById('urlBar');
+  const frame = document.getElementById('siteFrame');
+  const placeholder = document.getElementById('placeholder');
+  const tabTitle = document.getElementById('tabTitle');
+  const quickUrl = document.getElementById('quickUrl');
+  const goBtn = document.getElementById('goBtn');
+
+  function normalizeUrl(raw) {
+    let s = (raw || '').trim();
+    if (!s) return null;
+    // 検索っぽい文字列なら Google 検索
+    if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(s) && !s.includes('.') && !s.startsWith('localhost')) {
+      return 'https://www.google.com/search?q=' + encodeURIComponent(s);
+    }
+    if (!/^https?:\/\//i.test(s)) s = 'https://' + s;
+    return s;
+  }
+
+  function navigate(raw) {
+    const url = normalizeUrl(raw);
+    if (!url) return;
+    urlBar.value = url;
+    tabTitle.textContent = (() => {
+      try { return new URL(url).hostname || url; } catch { return url; }
+    })();
+    placeholder.style.display = 'none';
+    frame.style.display = 'block';
+    frame.src = url;
+  }
+
+  urlBar.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      navigate(urlBar.value);
+    }
+  });
+  goBtn.addEventListener('click', () => navigate(quickUrl.value || urlBar.value));
+  quickUrl.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      navigate(quickUrl.value);
+    }
+  });
+
+  document.getElementById('btnReload').addEventListener('click', () => {
+    if (frame.src) frame.src = frame.src;
+  });
+  document.getElementById('btnHome').addEventListener('click', () => {
+    frame.style.display = 'none';
+    frame.src = 'about:blank';
+    placeholder.style.display = 'flex';
+    urlBar.value = '';
+    tabTitle.textContent = '新しいタブ';
+  });
+
+  // 時計
+  function updateClock() {
+    const now = new Date();
+    document.getElementById('clockTime').textContent =
+      `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+    document.getElementById('clockDate').textContent =
+      `${now.getFullYear()}/${String(now.getMonth()+1).padStart(2,'0')}/${String(now.getDate()).padStart(2,'0')}`;
+  }
+  updateClock();
+  setInterval(updateClock, 1000);
+
+  // IME 表示切替
+  document.getElementById('imeBtn').addEventListener('click', function () {
+    this.textContent = this.textContent === 'A' ? 'あ' : 'A';
+  });
+
+  // フォーカス時にアドレスバーを選択しやすく
+  urlBar.addEventListener('focus', () => urlBar.select());
+</script>
+</body>
+</html>
